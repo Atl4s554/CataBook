@@ -10,6 +10,7 @@ const formState = createFormState();
 let currentMode = 'create';
 let currentBookId = null;
 let coverFile = null;
+let googleCoverUrl = null; // capa sugerida pela Google Books (usada se não houver arquivo)
 let originalData = null;
 
 function init() {
@@ -20,6 +21,7 @@ function init() {
   setupEventListeners();
   setupDropZone();
   setupISBNValidation();
+  setupISBNLookup();
   setupAccordion();
   setupDirtyCheck();
   updateUserName();
@@ -106,6 +108,96 @@ function setupISBNValidation() {
   isbnInput.addEventListener('input', () => {
     clearError(isbnInput);
   });
+}
+function setupISBNLookup() {
+  const btn = document.getElementById('isbn-lookup-btn');
+  const isbnInput = document.getElementById('isbn');
+  if (!btn) return;
+
+  // Ao editar um livro já cadastrado não faz sentido buscar de novo.
+  if (currentMode === 'edit') {
+    btn.classList.add('d-none');
+    document.getElementById('isbn-hint')?.classList.add('d-none');
+    return;
+  }
+
+  btn.addEventListener('click', lookupISBN);
+  // Enter no campo ISBN busca os dados (em vez de enviar o formulário).
+  isbnInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      lookupISBN();
+    }
+  });
+}
+
+async function lookupISBN() {
+  const btn = document.getElementById('isbn-lookup-btn');
+  const isbnInput = document.getElementById('isbn');
+
+  const result = validateISBN(isbnInput.value);
+  updateISBNFeedback(isbnInput, result);
+  if (!result.valid) {
+    showToast(result.error, 'error');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Buscando...';
+  try {
+    const response = await api.get(`/isbn/${result.clean}`);
+    const book = response.data && response.data.book;
+    if (!book) throw new ApiError('Resposta inesperada do servidor', 500);
+
+    fillFromLookup(book);
+    showToast('Dados encontrados! Revise, corrija se precisar e clique em Salvar.', 'success');
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      showToast('ISBN não encontrado no Google Books. Preencha os dados manualmente.', 'info');
+    } else if (error instanceof ApiError && error.status === 501) {
+      showToast('A busca por ISBN precisa do backend. Saia do modo teste (localStorage).', 'error');
+    } else {
+      showToast('Erro ao buscar o ISBN: ' + error.message, 'error');
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Buscar dados';
+  }
+}
+
+function fillFromLookup(book) {
+  const set = (id, value) => {
+    const el = document.getElementById(id);
+    if (!el || value === undefined || value === null || String(value).trim() === '') return;
+    let text = String(value).trim();
+    if (el.maxLength > 0) text = text.slice(0, el.maxLength);
+    el.value = text;
+    clearError(el);
+  };
+
+  set('title', book.title);
+  set('author', book.author);
+  set('genre', book.genre);
+  set('year', book.year);
+  set('publisher', book.publisher);
+  set('description', book.description);
+  document.getElementById('desc-count').textContent =
+    document.getElementById('description').value.length;
+
+  const isbnInput = document.getElementById('isbn');
+  if (book.isbn) isbnInput.value = formatISBN(book.isbn);
+
+  if (book.cover_url && !coverFile) {
+    googleCoverUrl = book.cover_url;
+    showCoverPreview(book.cover_url);
+  }
+
+  // Abre "Detalhes Adicionais" para o usuário ver (e poder corrigir) tudo o que veio da Google.
+  const header = document.querySelector('.accordion-custom__header');
+  header?.setAttribute('aria-expanded', 'true');
+  document.getElementById('details-body')?.removeAttribute('hidden');
+
+  formState.markDirty();
 }
 
 function setupAccordion() {
