@@ -590,6 +590,9 @@
   gap: var(--space-sm);
 }
 
+/* O Bootstrap também tem uma classe .toast e esconde (display: none) tudo que não tem .show.
+   Sem esta regra, nenhum aviso do site aparece para o usuário. */
+.toast-container .toast { display: flex; }
 .toast--success { border-left-color: var(--color-success); }
 .toast--error { border-left-color: var(--color-error); }
 .toast--warning { border-left-color: var(--color-warning); }
