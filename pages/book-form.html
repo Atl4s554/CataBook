@@ -47,11 +47,15 @@
                   <div class="invalid-feedback" id="title-error"></div>
                 </div>
 
-                <div class="col-12 col-md-6">
-                  <label for="isbn" class="form-label-custom">ISBN <span class="text-danger" aria-hidden="true">*</span></label>
-                  <input type="text" id="isbn" name="isbn" class="form-control-custom" placeholder="Ex: 978-85-3590-277-8" maxlength="17" required aria-describedby="isbn-feedback">
-                  <div id="isbn-feedback" class="isbn-feedback" aria-live="polite"></div>
-                </div>
+                <<div class="col-12 col-md-6">
+  <label for="isbn" class="form-label-custom">ISBN <span class="text-danger" aria-hidden="true">*</span></label>
+  <div class="d-flex gap-2">                                                    <!-- ← NOVO -->
+    <input type="text" id="isbn" name="isbn" class="form-control-custom" placeholder="Ex: 978-85-3590-277-8" maxlength="17" required aria-describedby="isbn-feedback">
+    <button type="button" id="isbn-lookup-btn" class="btn btn-outline-custom" style="white-space: nowrap;">Buscar dados</button>   <!-- ← NOVO -->
+  </div>                                                                        <!-- ← NOVO -->
+  <div id="isbn-feedback" class="isbn-feedback" aria-live="polite"></div>
+  <div class="form-text" id="isbn-hint">Digite o ISBN e clique em "Buscar dados" para preencher o formulário. Você pode corrigir qualquer campo antes de salvar.</div>   <!-- ← NOVO -->
+</div>
 
                 <div class="col-12 col-md-2">
                   <label for="quantity" class="form-label-custom">Quantidade <span class="text-danger" aria-hidden="true">*</span></label>
