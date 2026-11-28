@@ -123,6 +123,12 @@ def buscar_livro(livro_id: int) -> dict | None:
             "SELECT * FROM books WHERE id = %s", (livro_id,)
         ).fetchone()
 
+def buscar_livro_por_isbn(isbn: str) -> dict | None:
+    with conectar() as conn:
+        return conn.execute(
+            "SELECT * FROM books WHERE isbn = %s", (isbn,)
+        ).fetchone()
+
 
 def atualizar_livro(livro_id: int, livro: dict) -> dict | None:
     dados = _so_campos_validos(livro)
@@ -179,6 +185,9 @@ def importar_csv(caminho: str | Path) -> tuple[int, list[str]]:
         for livro in livros:
             dados = _so_campos_validos(livro)
             dados["status"] = dados.get("status") or "Disponível"
+            for campo in ("author", "genre", "publisher", "description", "cover_url"):
+                if dados.get(campo) == "":
+                    dados[campo] = None
             colunas = ", ".join(dados)
             marcadores = ", ".join(f"%({c})s" for c in dados)
             cur = conn.execute(

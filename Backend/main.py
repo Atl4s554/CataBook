@@ -40,7 +40,7 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import db
-from csv_export import livros_para_csv_string
+from csv_export import exportar_livros_csv, livros_para_csv_string
 from googleBooks import buscar_livro_por_isbn, limpar_isbn
 
 load_dotenv()
@@ -66,6 +66,7 @@ ORIGENS = [
 PASTA_UPLOADS = Path(__file__).parent / "uploads"
 PASTA_UPLOADS.mkdir(exist_ok=True)
 TAMANHO_MAX_CAPA = 5 * 1024 * 1024  # 5 MB, igual ao formulário
+PASTA_CSV = Path(__file__).parent / "csv_gerados"
 
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
@@ -293,6 +294,28 @@ def _apagar_capa(cover_url: str | None) -> None:
     if cover_url and cover_url.startswith("/uploads/"):
         (PASTA_UPLOADS / Path(cover_url).name).unlink(missing_ok=True)
 
+def _capa_externa_valida(url: str | None) -> bool:
+    """Capa vinda da Google Books: só aceitamos endereço http(s)."""
+    return bool(url) and len(url) <= 500 and url.strip().lower().startswith(("https://", "http://"))
+
+
+def _gravar_via_csv(livro: dict) -> dict:
+    """Fluxo do CataBook: livro confirmado -> arquivo CSV -> banco de dados."""
+    agora = datetime.now()
+    caminho = PASTA_CSV / f"livro_{agora:%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:6]}.csv"
+
+    exportar_livros_csv([livro], caminho)        # 1) grava o CSV
+    inseridos, erros = db.importar_csv(caminho)  # 2) lê o CSV e insere no Postgres
+
+    if inseridos == 0:
+        caminho.unlink(missing_ok=True)  # CSV de um livro que não entrou não fica guardado
+        if any("já existe" in e for e in erros):
+            raise HTTPException(409, "Já existe um livro com esse ISBN ou código interno")
+        raise HTTPException(422, "Não foi possível gravar o livro: " + "; ".join(erros))
+    return db.buscar_livro_por_isbn(livro["isbn"])
+
+
+
 
 def _livro_json(livro: dict, request: Request) -> dict:
     """Capas locais viram URL completa, porque o front roda em outra porta."""
@@ -369,6 +392,7 @@ def criar_livro(
     year: str | None = Form(None),
     publisher: str | None = Form(None),
     description: str | None = Form(None),
+    cover_url: str | None = Form(None),
     cover: UploadFile | None = File(None),
     _usuario: dict = Depends(usuario_atual),
 ):
