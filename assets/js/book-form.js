@@ -315,6 +315,7 @@ function handleFile(file) {
 
   coverFile = file;
   showCoverPreview(URL.createObjectURL(file));
+    googleCoverUrl = null; // o arquivo escolhido vale mais que a capa da Google
 }
 
 function showCoverPreview(url) {
@@ -335,6 +336,7 @@ function showCoverPreview(url) {
 
 function removeCover() {
   coverFile = null;
+  googleCoverUrl = null;
   const dropZone = document.getElementById('drop-zone');
   const preview = document.getElementById('cover-preview');
   const previewImg = document.getElementById('cover-preview-img');
@@ -371,8 +373,10 @@ async function handleSubmit(e) {
       formData.append(key, value);
     });
 
-    if (coverFile) {
+        if (coverFile) {
       formData.append('cover', coverFile);
+    } else if (googleCoverUrl) {
+      formData.append('cover_url', googleCoverUrl);
     }
 
     let response;
