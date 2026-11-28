@@ -411,16 +411,18 @@ def criar_livro(
         if not livro[campo]:
             raise HTTPException(422, f"Campo obrigatório: {campo}")
 
-    nova_capa = None
+        nova_capa = None
     if cover is not None and cover.filename:
         nova_capa = _salvar_capa(cover)
         livro["cover_url"] = nova_capa
+    elif _capa_externa_valida(cover_url):
+        livro["cover_url"] = cover_url.strip()  # capa sugerida pela Google Books
 
     try:
-        criado = db.inserir_livro(livro)
-    except psycopg.errors.UniqueViolation:
+        criado = _gravar_via_csv(livro)
+    except HTTPException:
         _apagar_capa(nova_capa)
-        raise HTTPException(409, "Já existe um livro com esse ISBN ou código interno")
+        raise
     return {"success": True, "data": {"book": _livro_json(criado, request)}}
 
 
